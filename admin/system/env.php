@@ -1,11 +1,79 @@
 <?php
 
+/**
+ * Project root: folder that contains index.php and .env (parent of admin/).
+ */
+function projectRoot(): string
+{
+    static $root = null;
+    if ($root !== null) {
+        return $root;
+    }
+
+    $candidates = [
+        dirname(__DIR__, 2),
+    ];
+
+    $dir = __DIR__;
+    for ($i = 0; $i < 6; $i++) {
+        $candidates[] = $dir;
+        $parent = dirname($dir);
+        if ($parent === $dir) {
+            break;
+        }
+        $dir = $parent;
+    }
+
+    foreach (array_unique($candidates) as $candidate) {
+        $resolved = realpath($candidate);
+        if ($resolved === false) {
+            continue;
+        }
+        if (is_file($resolved . DIRECTORY_SEPARATOR . '.env')
+            || is_file($resolved . DIRECTORY_SEPARATOR . 'index.php')) {
+            $root = $resolved;
+            return $root;
+        }
+    }
+
+    $root = dirname(__DIR__, 2);
+    return $root;
+}
+
+function parseEnvLineValue(string $raw): string
+{
+    $value = trim($raw);
+    $value = preg_replace("/\r$/", '', $value) ?? $value;
+
+    if ($value === '') {
+        return '';
+    }
+
+    $quote = $value[0];
+    if (($quote === '"' || $quote === "'") && substr($value, -1) === $quote && strlen($value) >= 2) {
+        $inner = substr($value, 1, -1);
+        if ($quote === '"') {
+            return stripcslashes($inner);
+        }
+        return $inner;
+    }
+
+    if ($quote !== '"' && $quote !== "'") {
+        $hashPos = strpos($value, ' #');
+        if ($hashPos !== false) {
+            $value = rtrim(substr($value, 0, $hashPos));
+        }
+    }
+
+    return $value;
+}
+
 function loadEnvFile(?string $path = null): void
 {
     static $loadedPaths = [];
 
     if ($path === null) {
-        $root = dirname(__DIR__, 2);
+        $root = projectRoot();
         loadEnvFile($root . DIRECTORY_SEPARATOR . '.env');
         loadEnvFile($root . DIRECTORY_SEPARATOR . '.env.local');
         return;
@@ -20,34 +88,53 @@ function loadEnvFile(?string $path = null): void
         return;
     }
 
-    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    if ($lines === false) {
+    $content = file_get_contents($path);
+    if ($content === false) {
         $loadedPaths[$path] = true;
         return;
     }
 
+    if (strncmp($content, "\xEF\xBB\xBF", 3) === 0) {
+        $content = substr($content, 3);
+    }
+
+    $lines = preg_split('/\R/', $content) ?: [];
+
     foreach ($lines as $line) {
         $line = trim($line);
-        if ($line === '' || $line[0] === '#') {
+        if ($line === '' || (isset($line[0]) && $line[0] === '#')) {
             continue;
+        }
+        if (stripos($line, 'export ') === 0) {
+            $line = trim(substr($line, 7));
         }
         if (strpos($line, '=') === false) {
             continue;
         }
         [$name, $value] = explode('=', $line, 2);
         $name = trim($name);
-        $value = trim($value);
-        if (
-            (strlen($value) >= 2 && $value[0] === '"' && substr($value, -1) === '"')
-            || (strlen($value) >= 2 && $value[0] === "'" && substr($value, -1) === "'")
-        ) {
-            $value = substr($value, 1, -1);
+        if ($name === '') {
+            continue;
         }
+        $value = parseEnvLineValue($value);
         $_ENV[$name] = $value;
-        putenv("$name=$value");
+        if (strpbrk($value, " \t\n\r\0\x0B=") === false) {
+            putenv($name . '=' . $value);
+        }
     }
 
     $loadedPaths[$path] = true;
+}
+
+/** Paths used when loading .env (for diagnostics only). */
+function envFilePaths(): array
+{
+    $root = projectRoot();
+    return [
+        'root' => $root,
+        'env' => $root . DIRECTORY_SEPARATOR . '.env',
+        'env_local' => $root . DIRECTORY_SEPARATOR . '.env.local',
+    ];
 }
 
 function env(string $key, $default = null)

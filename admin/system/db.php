@@ -30,6 +30,15 @@ if ($con === false || mysqli_connect_errno()) {
     $showDetails = env('APP_ENV', 'local') !== 'production';
     if ($showDetails) {
         echo 'Failed to connect to MySQL: ' . ($detail !== '' ? $detail : 'connection error');
+        $paths = envFilePaths();
+        echo "\n\n--- .env check ---\n";
+        echo '.env path: ' . $paths['env'] . ' (' . (is_readable($paths['env']) ? 'found' : 'MISSING') . ")\n";
+        if (is_readable($paths['env_local'])) {
+            echo ".env.local found (overrides .env) — update or remove it if the password is old.\n";
+        }
+        echo 'Using DB_HOST=' . $hostname . ' DB_PORT=' . $port . ' DB_NAME=' . $dbname . ' DB_USER=' . $username . "\n";
+        echo 'DB_PASSWORD length: ' . strlen($password) . " (0 = empty / not loaded)\n";
+        echo "Hostinger: DB_NAME and DB_USER are usually the same (u123456_name). Wrap passwords with # or spaces in quotes, e.g. DB_PASSWORD=\"your pass\".\n";
     } else {
         echo 'Database connection failed. Check DB settings in .env on the server (Hostinger hPanel → Databases).';
     }
