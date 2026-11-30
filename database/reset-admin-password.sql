@@ -1,4 +1,4 @@
--- Run once in phpMyAdmin on live (select your site DB, often named ab-cb).
+-- Run once in phpMyAdmin on live (select database abcb_db).
 UPDATE `r_control`
 SET `username` = 'admin@gmail.com',
     `password` = SHA1('Ab@#b53Cb')

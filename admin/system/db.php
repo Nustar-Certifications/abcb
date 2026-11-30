@@ -5,7 +5,7 @@ loadEnvFile();
 
 $hostname = env('DB_HOST', 'localhost');
 $username = env('DB_USER', 'root');
-$dbname = env('DB_NAME', 'ab-cb');
+$dbname = env('DB_NAME', 'abcb_db');
 $password = env('DB_PASSWORD', '');
 $port = (int) env('DB_PORT', 3306);
 
